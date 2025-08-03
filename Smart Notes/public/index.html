@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Notes</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Smart Notes</h1>
+
+    <section id="create-note">
+        <h2>Create Note</h2>
+        <input type="text" id="title" placeholder="Title">
+        <textarea id="content" placeholder="Content"></textarea>
+        <button onclick="createNote()">Create Note</button>
+    </section>
+
+    <section id="search-note">
+        <h2>Search Notes</h2>
+        <input type="text" id="searchKeyword" placeholder="Search by keyword">
+        <button onclick="searchNotes()">Search</button>
+    </section>
+
+    <section id="all-notes">
+        <h2>All Notes</h2>
+        <button onclick="fetchNotes()">Refresh Notes</button>
+        <div id="notes-list"></div>
+    </section>
+
+    <section id="trashed-notes">
+        <h2>Trashed Notes</h2>
+        <button onclick="fetchTrashedNotes()">View Trashed Notes</button>
+        <div id="trashed-list"></div>
+    </section>
+
+    <script>
+        const apiBase = "http://localhost:3000";
+
+        async function createNote() {
+            const title = document.getElementById('title').value;
+            const content = document.getElementById('content').value;
+            if (!title || !content) {
+                alert("Both fields are required");
+                return;
+            }
+
+            const res = await fetch(`${apiBase}/createNotes`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title, content })
+            });
+            const data = await res.json();
+            alert(data.msg);
+            fetchNotes();
+        }
+
+        async function fetchNotes() {
+            const res = await fetch(`${apiBase}/notes`);
+            const notes = await res.json();
+            const notesList = document.getElementById('notes-list');
+            notesList.innerHTML = '';
+            notes.forEach(note => {
+                const div = document.createElement('div');
+                div.className = "note";
+                div.innerHTML = `
+                    <h3>${note.title} (ID: ${note.id})</h3>
+                    <p>${note.content}</p>
+                    <small>Created: ${new Date(note.createdAt).toLocaleString()}</small><br>
+                    <button onclick="deleteNote(${note.id})">Delete</button>
+                    <button onclick="editNote(${note.id})">Edit</button>
+                `;
+                notesList.appendChild(div);
+            });
+        }
+
+        async function deleteNote(id) {
+            const res = await fetch(`${apiBase}/notes/${id}`, { method: "DELETE" });
+            const data = await res.json();
+            alert(data.msg);
+            fetchNotes();
+        }
+
+        async function editNote(id) {
+            const newTitle = prompt("Enter new title:");
+            const newContent = prompt("Enter new content:");
+            if (!newTitle || !newContent) {
+                alert("Both fields are required");
+                return;
+            }
+            const res = await fetch(`${apiBase}/notes/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title: newTitle, content: newContent })
+            });
+            const data = await res.json();
+            alert(data.msg);
+            fetchNotes();
+        }
+
+        async function fetchTrashedNotes() {
+            const res = await fetch(`${apiBase}/trashedNotes`);
+            const notes = await res.json();
+            const trashedList = document.getElementById('trashed-list');
+            trashedList.innerHTML = '';
+            notes.forEach(note => {
+                const div = document.createElement('div');
+                div.className = "note trashed";
+                div.innerHTML = `
+                    <h3>${note.title} (ID: ${note.id})</h3>
+                    <p>${note.content}</p>
+                    <small>Created: ${new Date(note.createdAt).toLocaleString()}</small><br>
+                    <button onclick="restoreNote(${note.id})">Restore</button>
+                    <button onclick="forceDeleteNote(${note.id})">Permanently Delete</button>
+                `;
+                trashedList.appendChild(div);
+            });
+        }
+
+        async function restoreNote(id) {
+            const res = await fetch(`${apiBase}/trashednotes/${id}/restore`, { method: "PATCH" });
+            const data = await res.json();
+            alert(data.msg);
+            fetchTrashedNotes();
+            fetchNotes();
+        }
+
+        async function forceDeleteNote(id) {
+            const res = await fetch(`${apiBase}/notes/${id}/force`, { method: "DELETE" });
+            const data = await res.json();
+            alert(data.msg);
+            fetchTrashedNotes();
+        }
+
+        async function searchNotes() {
+            const keyword = document.getElementById('searchKeyword').value.trim();
+            if (!keyword) {
+                alert("Please enter a keyword");
+                return;
+            }
+            const res = await fetch(`${apiBase}/notes/search/${keyword}`);
+            if (res.status === 404) {
+                alert("No notes found for this keyword");
+                return;
+            }
+            const notes = await res.json();
+            const notesList = document.getElementById('notes-list');
+            notesList.innerHTML = '';
+            notes.forEach(note => {
+                const div = document.createElement('div');
+                div.className = "note";
+                div.innerHTML = `
+                    <h3>${note.title} (ID: ${note.id})</h3>
+                    <p>${note.content}</p>
+                    <small>Created: ${new Date(note.createdAt).toLocaleString()}</small><br>
+                    <button onclick="deleteNote(${note.id})">Delete</button>
+                    <button onclick="editNote(${note.id})">Edit</button>
+                `;
+                notesList.appendChild(div);
+            });
+        }
+
+        fetchNotes(); // Load notes on page load
+    </script>
+</body>
+</html>
